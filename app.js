@@ -28,7 +28,10 @@ const el = (tag, value, attrs = {}) => {
   return node;
 };
 const button = (text, action, value) => el("button", text, { type: "button", ["data-" + action]: value });
-const set = (id, value) => { byId(id).textContent = value; };
+const set = (id, value) => {
+  const node = byId(id);
+  if (node) node.textContent = value;
+};
 const definitionList = (entries) => {
   const list = el("dl");
   for (const [name, value] of entries) list.append(el("dt", name), el("dd", value));
@@ -51,6 +54,7 @@ let selection = 0;
 let cursor = 0;
 let refreshTimer;
 let confirming;
+let demoDecision;
 let replayIndex = null;
 let replayTimer;
 let pulses = [];
@@ -83,7 +87,7 @@ function renderStatus(data) {
     bifrostBridge18652: "Ponte Bifröst · 18652", bifrostAstreon18654: "Ponte Astreon · 18654",
     astreonForge: "ASTREON Forge", kageBunshin: "KAGE BUNSHIN", openClawVps: "OpenClaw VPS", ciExterno: "CI externo"
   };
-  byId("integrations").replaceChildren(...Object.entries(integrationNames).flatMap(([key, title]) => [
+  byId("integrations")?.replaceChildren(...Object.entries(integrationNames).flatMap(([key, title]) => [
     el("dt", title), el("dd", label(data.integrations[key].state))
   ]));
   const options = data.missions.map((mission) => el("option", mission.gitRef + " · " + label(mission.status), { value: mission.id }));
@@ -235,10 +239,11 @@ function renderGate(state = displayed()) {
   if (awaiting) {
     panel.append(definitionList([["SHA do candidato", gate.candidateSha], ["SHA-256 da consolidação", gate.consolidationSha256]]));
     if (replayIndex === null && online) panel.append(button("Abrir revisão", "review", "true"));
-    if (pagesDemo) panel.append(el("a", "Simular decisão no Context7 ↗", { href: "./simulacao.html" }));
+    if (pagesDemo && !demoDecision) panel.append(button("Simular decisão na Watchtower", "review", "true"));
   } else {
     panel.append(el("p", missionStatus ? label(missionStatus) : "Selecione uma missão.", { class: "muted" }));
   }
+  if (pagesDemo && demoDecision) panel.append(button("Reiniciar demonstração", "restart", "true"));
   if (confirming && (!online || !matchesReview(confirming, snapshot?.mission.decisionGate))) {
     invalidateReview(online ? "A revisão mudou. Feche o painel e abra a revisão atual." : "Conexão interrompida. Abra a revisão novamente após a reconexão.");
   }
@@ -259,6 +264,7 @@ function render() {
     document.querySelector('#branch-options [data-gallery="' + group.id + '"]').className = "branch-marker " + (classes[state] || "");
   }
   drawBranches(tasks);
+  renderBeamLinks(state);
   renderAgents(tasks);
   renderGraph(tasks);
   renderGate(state);
@@ -315,11 +321,55 @@ function toggleReplay() {
 
 const hall = document.querySelector(".hall-stage");
 const canvas = byId("beams");
+const beamLinks = byId("beam-links");
 const ctx = canvas.getContext("2d");
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const branchCanvas = byId("branches");
 const branchContext = branchCanvas.getContext("2d");
 const branchXY = (index) => [9 + index * 16.4, [36, 25, 16, 16, 25, 36][index]];
+
+const center = { x: 50, y: 72 };
+let beamSignature;
+
+function beamEndpoints(task, tasks, fallbackRole) {
+  const target = groupFor(task?.role || fallbackRole);
+  if (!target) return null;
+  const predecessor = task?.dependsOn.map((id) => groupFor(tasks.find((item) => item.id === id)?.role)).find(Boolean);
+  const from = predecessor?.id === target.id ? { x: target.x + (target.x < 50 ? 12 : -12), y: target.y - 7 } : predecessor;
+  return { from: from || center, target };
+}
+
+function renderBeamLinks({ tasks, gate }) {
+  const available = tasks.filter((task) => task.status !== "PENDING" && task.status !== "CANCELLED");
+  const showReview = gate?.status === "AWAITING_DECISION" && (!pagesDemo || !demoDecision);
+  const signature = JSON.stringify([available.map((task) => task.id), showReview]);
+  if (signature === beamSignature) return;
+  beamSignature = signature;
+  const svg = (name, attrs) => {
+    const node = document.createElementNS("http://www.w3.org/2000/svg", name);
+    for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+    return node;
+  };
+  const makeLink = ({ from, target }, title, taskId) => {
+    const link = svg("a", { href: taskId ? "#hall" : "#watchtower", "aria-label": title });
+    if (taskId) link.dataset.beamTask = taskId;
+    else link.classList.add("beam-review");
+    const d = `M ${from.x} ${from.y} Q ${(from.x + target.x) / 2} ${Math.min(from.y, target.y) - 22} ${target.x} ${target.y}`;
+    link.append(svg("path", { d, class: "beam-line", "aria-hidden": "true" }),
+      svg("path", { d, class: "beam-hit", "aria-hidden": "true" }));
+    return link;
+  };
+  const links = available.flatMap((task) => {
+    const endpoints = beamEndpoints(task, tasks);
+    return endpoints ? [makeLink(endpoints, "Inspecionar tarefa de " + task.role + ": " + task.title, task.id)] : [];
+  });
+  if (showReview) {
+    const last = available.at(-1);
+    const from = groupFor(last?.role) || { x: 64, y: 56 };
+    links.push(makeLink({ from, target: center }, "Abrir decisão na Watchtower"));
+  }
+  beamLinks.replaceChildren(...links);
+}
 
 function drawBranches(tasks) {
   const width = branchCanvas.clientWidth;
@@ -346,10 +396,9 @@ function drawBranches(tasks) {
 function pulse(event) {
   if (reduceMotion.matches || !["ATTEMPT_STARTED", "TASK_UNLOCKED", "ARTIFACT_CREATED", "TASK_BLOCKED"].includes(event.type)) return;
   const task = snapshot?.tasks.find((item) => item.id === event.taskId);
-  const target = groupFor(task?.role || event.payload?.role);
-  if (!target) return;
-  const from = task?.dependsOn.map((id) => groupFor(snapshot.tasks.find((item) => item.id === id)?.role)).find((group) => group && group.id !== target.id);
-  pulses.push({ from: from || { x: 50, y: 72 }, target, color: event.type === "TASK_BLOCKED" ? "#ff9b83" : "#ffce87", start: performance.now() });
+  const endpoints = beamEndpoints(task, snapshot?.tasks || [], event.payload?.role);
+  if (!endpoints) return;
+  pulses.push({ ...endpoints, color: event.type === "TASK_BLOCKED" ? "#ff9b83" : "#ffce87", start: performance.now() });
   if (!frame) frame = requestAnimationFrame(drawPulses);
 }
 
@@ -437,6 +486,11 @@ function inspectTask(id) {
 async function inspectArtifact(id) {
   const artifact = snapshot?.artifacts.find((item) => item.id === id);
   if (!artifact) return;
+  if (pagesDemo) {
+    showDetail(el("h2", artifact.filename), el("p", "Artefato ilustrativo · " + artifact.producer),
+      el("pre", JSON.stringify(artifact.content, null, 2)), button("Voltar à tarefa", "task", artifact.taskId));
+    return;
+  }
   const response = await fetch("/api/artifacts/" + id);
   if (!response.ok) throw new Error("Artefato indisponível.");
   const bytes = await response.arrayBuffer();
@@ -471,6 +525,24 @@ function invalidateReview(message) {
 }
 
 function openReview() {
+  if (pagesDemo) {
+    const gate = displayed().gate;
+    if (demoDecision || gate?.status !== "AWAITING_DECISION") return;
+    stopReplay();
+    renderReplay();
+    const artifact = snapshot.artifacts.find((item) => item.id === gate.artifactId);
+    const evidence = el("details");
+    evidence.append(el("summary", artifact.filename), el("pre", JSON.stringify(artifact.content, null, 2)));
+    set("decision-title", "Simulação · Watchtower");
+    set("decision-message", "A decisão será registrada no replay desta demonstração.");
+    byId("decision-evidence").replaceChildren(evidence);
+    for (const control of document.querySelectorAll("[data-decision]")) {
+      control.disabled = false;
+      control.textContent = control.dataset.decision === "APPROVE" ? "Simular aprovação" : "Simular rejeição";
+    }
+    byId("decision-dialog").showModal();
+    return;
+  }
   const gate = snapshot?.mission.decisionGate;
   if (!online || replayIndex !== null || gate?.status !== "AWAITING_DECISION") return;
   confirming = { missionId, expectedCandidateSha: gate.candidateSha, expectedConsolidationSha256: gate.consolidationSha256, expectedRevisionSeq: gate.revisionSeq };
@@ -483,6 +555,19 @@ function openReview() {
 }
 
 async function submitDecision(decision) {
+  if (pagesDemo) {
+    if (demoDecision || displayed().gate?.status !== "AWAITING_DECISION" || !byId("decision-dialog").open) return;
+    const approved = decision === "APPROVE";
+    demoDecision = {
+      seq: history.at(-1).seq + 1, missionId, type: "DECISION_RECORDED",
+      message: approved ? "Aprovação simulada registrada." : "Rejeição simulada registrada.",
+      payload: { status: approved ? "SUCCEEDED" : "REJECTED" }
+    };
+    history = [...history, demoDecision];
+    byId("decision-dialog").close();
+    seek(history.length - 1);
+    return;
+  }
   if (!confirming || confirming.invalid || confirming.submitting || !online) return;
   const review = confirming;
   review.submitting = true;
@@ -570,10 +655,34 @@ byId("replay-prev").addEventListener("click", () => { stopReplay(); seek((replay
 byId("replay-next").addEventListener("click", () => { stopReplay(); seek((replayIndex ?? 0) + 1); });
 byId("replay-scrub").addEventListener("input", (event) => { stopReplay(); seek(Number(event.target.value)); });
 
+beamLinks.addEventListener("keydown", (event) => {
+  if (event.key !== " " || !event.target.matches("a")) return;
+  event.preventDefault();
+  event.target.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+});
+beamLinks.addEventListener("click", (event) => {
+  const link = event.target.closest("a");
+  if (!link) return;
+  if (link.dataset.beamTask) {
+    event.preventDefault();
+    stopReplay();
+    renderReplay();
+    inspectTask(link.dataset.beamTask);
+  } else if (pagesDemo) {
+    event.preventDefault();
+    openReview();
+  }
+});
+byId("amber-ring").addEventListener("click", (event) => {
+  if (!pagesDemo || demoDecision) return;
+  event.preventDefault();
+  openReview();
+});
+
 document.addEventListener("click", async (event) => {
   const control = event.target.closest("button");
   if (!control) return;
-  const { gallery, agent, task, artifact, impact, retry, review, decision } = control.dataset;
+  const { gallery, agent, task, artifact, impact, retry, review, decision, restart } = control.dataset;
   try {
     if (gallery) {
       byId("gallery-filter").value = gallery;
@@ -592,6 +701,12 @@ document.addEventListener("click", async (event) => {
     }
     if (review) openReview();
     if (decision) await submitDecision(decision);
+    if (restart && demoDecision) {
+      stopReplay();
+      history = history.filter((event) => event !== demoDecision);
+      demoDecision = undefined;
+      seek(0);
+    }
   } catch (error) {
     control.disabled = false;
     if (byId("detail").open) byId("detail-content").append(el("p", error.message, { role: "status" }));
