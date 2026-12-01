@@ -53,7 +53,7 @@ button:not(:disabled):hover, .button:hover, a:hover { border-color: var(--gold);
 .portal-art { position: absolute; z-index: -2; inset: 0 0 0 25%; overflow: hidden; opacity: .92; }
 .portal-art::before {
   content: ""; position: absolute; inset: 0;
-  background: url(./assets/portal.png) left -2.6rem / 200.5% 220% no-repeat;
+  background: url(./assets/portal-stage.webp) center / cover no-repeat;
 }
 .portal::after {
   content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none;
@@ -82,11 +82,16 @@ dd { margin: .15rem 0 0; overflow-wrap: anywhere; }
 #feedback:empty { display: none; }
 .hall-stage { position: relative; overflow: hidden; isolation: isolate; width: 100%; aspect-ratio: 1672 / 490; min-height: 14rem; background: #1a1510; border: 1px solid var(--line); border-radius: .32rem .32rem 0 0; }
 .hall-art {
-  position: absolute; inset: 0; background: url(./assets/hall.png) center top / 100% 192% no-repeat;
+  position: absolute; inset: 0; background: url(./assets/hall-stage.webp) center / 100% 100% no-repeat;
   transform: scale(1.01) translate(var(--scene-x, 0), var(--scene-y, 0)); transition: transform 240ms ease-out;
 }
 .hall-edge { position: absolute; inset: 0; background: linear-gradient(0deg, #100d0a88, transparent 30%); pointer-events: none; }
-#beams, #stations { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#beams, #beam-links, #stations { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#beam-links path { fill: none; vector-effect: non-scaling-stroke; }
+.beam-hit { stroke: transparent; stroke-width: 20; pointer-events: stroke; cursor: pointer; }
+.beam-line { stroke: #f7cf94; stroke-width: 1.5; opacity: .48; pointer-events: none; }
+.beam-review .beam-line { stroke: #ffb54e; stroke-dasharray: 4 4; }
+#beam-links a:is(:hover, :focus-visible) .beam-line { stroke-width: 3; opacity: 1; filter: drop-shadow(0 0 5px #ffce87); }
 .station, .gate-marker {
   position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, -50%);
   background: #170f08ed; border: 1px solid #9f7749; border-radius: 20rem;
@@ -144,7 +149,6 @@ code, output { font-family: var(--mono); overflow-wrap: anywhere; }
   .portal-art::before { left: auto; width: max(100%, 38rem); }
   .portal-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .portal-stats details { grid-column: 1 / -1; }
-  .hall-art { background-size: 100% 192%; }
   .status-strip { gap: .5rem; }
   .status-strip strong { font-size: .96rem; }
   .station { font-size: .65rem; padding: .25rem .38rem; }
