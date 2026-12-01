@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="pt-BR" data-edition="demo">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10100e">
+  <title>BIFRÖST · Hall of Armor</title>
+  <link rel="stylesheet" href="./index.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <a class="brand" href="#" aria-label="BIFRÖST, início"><span class="brand-icon" aria-hidden="true">◇</span> BIFRÖST</a>
+    <nav aria-label="Navegação principal">
+      <a href="#hall">Hall of Armor</a>
+      <a href="#yggdrasil">Yggdrasil</a>
+      <a href="#watchtower">Watchtower</a>
+    </nav>
+    <span id="connection" class="signal" role="status">Demonstração · Context7</span>
+  </header>
+
+  <main>
+    <section class="portal" aria-labelledby="portal-title" id="portal">
+      <div class="portal-art" aria-hidden="true"></div>
+      <div class="portal-copy">
+        <p class="eyebrow">Aldebaran Forge <span>·</span> F.R.I.D.A.Y.</p>
+        <h1 id="portal-title">BIFRÖST</h1>
+        <p>A sala de operações dos agentes da Aldebaran Forge. Acompanhe as missões, inspecione as entregas e decida na Watchtower.</p>
+        <div class="actions">
+          <a class="button primary" href="#hall">Atravessar o portal <span aria-hidden="true">↗</span></a>
+          <a class="button" href="./simulacao.html">Simulação · Context7</a>
+        </div>
+      </div>
+      <div class="portal-stats">
+        <div><strong>31</strong><span>Agentes catalogados</span></div>
+        <div><strong>06</strong><span>Galerias</span></div>
+        <div><strong>DEV</strong><span>Modo demonstração</span></div>
+        
+      </div>
+    </section>
+
+    <section id="hall" class="section" aria-labelledby="hall-title">
+      <div class="section-head">
+        <div><p class="eyebrow">Missão ilustrativa</p><h2 id="hall-title">Hall of Armor</h2></div>
+        <div class="actions">
+          <label class="compact">Missão <select id="mission"><option value="">Selecione uma missão</option></select></label>
+          <button class="primary" id="new-mission">Reproduzir missão</button>
+        </div>
+      </div>
+      <p id="feedback" class="muted" role="status"></p>
+      <div class="hall-stage">
+        <div class="hall-art" aria-hidden="true"></div>
+        <div class="hall-edge" aria-hidden="true"></div>
+        <canvas id="beams" aria-hidden="true"></canvas>
+        <div id="stations"></div>
+        <a class="station tree-station" href="#yggdrasil">Yggdrasil ↓</a>
+        <a id="amber-ring" class="gate-marker" href="#watchtower" aria-label="Revisão disponível na Watchtower" hidden></a>
+      </div>
+      <div class="status-strip">
+        <div><span>Quem trabalha</span><strong id="working">—</strong></div>
+        <div><span>Em quê</span><strong id="work">—</strong></div>
+        <div><span>Onde intervir</span><strong id="intervention">—</strong></div>
+      </div>
+      <div class="directory">
+        <div class="section-head">
+          <h3>Estações dos agentes</h3>
+          <div class="actions">
+            <input type="search" id="agent-search" placeholder="Buscar agente" aria-label="Buscar agente">
+            <select id="gallery-filter" aria-label="Filtrar galeria"><option value="">Todas as galerias</option></select>
+          </div>
+        </div>
+        <div id="agents" class="agent-grid"></div>
+      </div>
+    </section>
+
+    <section id="yggdrasil" class="section" aria-labelledby="tree-title">
+      <div class="section-head">
+        <div><p class="eyebrow">Dependências e histórico</p><h2 id="tree-title">Yggdrasil</h2></div>
+      </div>
+      <div class="panel">
+        <div class="branch-map" aria-label="Ramos das seis galerias">
+          <canvas id="branches" aria-hidden="true"></canvas>
+          <div id="branch-options"></div>
+        </div>
+        <div id="graph" class="graph"></div>
+        <div class="replay">
+          <div class="actions">
+            <button id="replay-live" aria-pressed="true">Ao vivo</button>
+            <button id="replay-prev" aria-label="Evento anterior">←</button>
+            <button id="replay-play">Reproduzir</button>
+            <button id="replay-next" aria-label="Próximo evento">→</button>
+            <output id="replay-position" for="replay-scrub">—</output>
+          </div>
+          <input id="replay-scrub" aria-label="Evento na linha do tempo" type="range" min="0" max="0" value="0" disabled>
+          <p id="replay-event" class="event muted">Selecione uma missão para acessar seu histórico.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="watchtower" class="section" aria-labelledby="watch-title">
+      <div class="section-head"><div><p class="eyebrow">Revisão humana</p><h2 id="watch-title">Watchtower</h2></div></div>
+      <div class="panel watch-panel"><div class="watch-orbit" aria-hidden="true"></div><div id="gate"></div></div>
+    </section>
+  </main>
+
+  <footer><span>BIFRÖST · Aldebaran Forge</span><a href="https://github.com/Aldebaran-Forge" target="_blank" rel="noopener">Organização no GitHub ↗</a></footer>
+
+  <dialog id="detail" aria-label="Inspetor da estação">
+    <form method="dialog" class="close-form"><button aria-label="Fechar inspetor">×</button></form>
+    <div id="detail-content"></div>
+  </dialog>
+  <dialog id="mission-dialog" aria-labelledby="mission-title">
+    <form method="dialog" class="close-form"><button aria-label="Fechar">×</button></form>
+    <form id="mission-form">
+      <h2 id="mission-title">Nova missão DEV</h2>
+      <label>Referência do exemplo
+        <select name="gitRef">
+          <option value="candidate-pass">candidate-pass · chega à revisão humana</option>
+          <option value="candidate-fail">candidate-fail · falha no check DEV</option>
+          <option value="candidate-slow-interrupt">candidate-slow-interrupt · check prolongado</option>
+        </select>
+      </label>
+      <label>Objetivo <input name="objective" required maxlength="200" value="Validar candidato de staging"></label>
+      <p id="mission-error" role="status"></p>
+      <button class="primary" type="submit">Iniciar missão</button>
+    </form>
+  </dialog>
+  <dialog id="decision-dialog" aria-labelledby="decision-title">
+    <form method="dialog" class="close-form"><button aria-label="Fechar decisão">×</button></form>
+    <h2 id="decision-title">Revisar candidato</h2>
+    <div id="decision-evidence"></div>
+    <p id="decision-message" role="status"></p>
+    <div class="actions">
+      <button class="primary" data-decision="APPROVE">Aprovar revisão</button>
+      <button data-decision="REJECT">Rejeitar revisão</button>
+    </div>
+  </dialog>
+</body>
+</html>
